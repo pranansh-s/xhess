@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import { Game, GameConfig, Move, PlayerState } from '@xhess/shared/types';
+import { Game, GameConfig, Move, PlayerState, Room } from '@xhess/shared/types';
 import { opponentSide } from '@xhess/shared/utils';
 
-import dbControllerInstance from '../controllers/db.controller.js';
+import dbControllerInstance, { SaveOptions } from '../controllers/db.controller.js';
 
 import { ServiceError } from '../utils/error.js';
 import { GAME_TIME_MS, updateTimeLeft } from '../utils/game.js';
@@ -19,8 +19,8 @@ export class GameService {
     private roomService: typeof roomServiceInstance
   ) {}
 
-  getGameId = async (roomId: string): Promise<string> => {
-    const room = await this.roomService.getRoom(roomId);
+  getGameId = async (roomId: string, existingRoom?: Room): Promise<string> => {
+    const room = existingRoom ?? (await this.roomService.getRoom(roomId));
     if (!room || !room.gameId) {
       throw new ServiceError('No game in room');
     }
@@ -35,12 +35,12 @@ export class GameService {
     return game;
   };
 
-  saveGame = (game: Game, id: string) => {
-    return this.dbController.saveData<Game>(GAME_PREFIX, game, id);
+  saveGame = (game: Game, id: string, options?: SaveOptions) => {
+    return this.dbController.saveData<Game>(GAME_PREFIX, game, id, options);
   };
 
-  addMove = async (roomId: string, move: Move): Promise<Game> => {
-    const gameId = await this.getGameId(roomId);
+  addMove = async (roomId: string, move: Move, existingRoom?: Room): Promise<Game> => {
+    const gameId = await this.getGameId(roomId, existingRoom);
     const game = await this.getGame(gameId);
 
     const lastMove = game.moves[game.moves.length - 1];
@@ -70,7 +70,7 @@ export class GameService {
         game.state = game.playerTurn === 'white' ? 'blackWin' : 'whiteWin';
         game.endReason = 'timeout';
         game.lastPlayedAt = now;
-        await this.saveGame(game, gameId);
+        await this.saveGame(game, gameId, { background: true });
         return game;
       }
     }
@@ -85,25 +85,25 @@ export class GameService {
     game.moves.push(move);
     game.playerTurn = opponentSide(game.playerTurn);
 
-    await this.saveGame(game, gameId);
+    await this.saveGame(game, gameId, { background: true });
     return game;
   };
 
-  updateRemainingTime = async (roomId: string) => {
-    const gameId = await this.getGameId(roomId);
+  updateRemainingTime = async (roomId: string, existingRoom?: Room) => {
+    const gameId = await this.getGameId(roomId, existingRoom);
     const game = await this.getGame(gameId);
 
     updateTimeLeft(game, false);
-    await this.saveGame(game, gameId);
+    await this.saveGame(game, gameId, { background: true });
   };
 
-  joinGame = async (roomId: string, userId: string): Promise<Game> => {
-    const room = await this.roomService.getRoom(roomId);
+  joinGame = async (roomId: string, userId: string, existingRoom?: Room): Promise<Game> => {
+    const room = existingRoom ?? (await this.roomService.getRoom(roomId));
     if (!room.participants.includes(userId)) {
       throw new ServiceError('User is not a participant in this room');
     }
 
-    const gameId = await this.getGameId(roomId);
+    const gameId = await this.getGameId(roomId, room);
     const game = await this.getGame(gameId);
 
     if (game.whiteSidePlayer?.userId === userId || game.blackSidePlayer?.userId === userId) {
@@ -127,11 +127,11 @@ export class GameService {
 
     game.lastPlayedAt = Date.now();
 
-    await this.saveGame(game, gameId);
+    await this.saveGame(game, gameId, { background: true });
     return game;
   };
 
-  createGame = async (config: GameConfig, roomId: string, userId: string): Promise<Game> => {
+  createGame = async (config: GameConfig, roomId: string, userId: string, existingRoom?: Room): Promise<Game> => {
     const { playerSide, gameType } = config;
 
     const playerState: PlayerState = {
@@ -139,7 +139,7 @@ export class GameService {
       remainingTime: GAME_TIME_MS[gameType].baseTime,
     };
 
-    const room = await this.roomService.getRoom(roomId);
+    const room = existingRoom ?? (await this.roomService.getRoom(roomId));
     const opponentUserId = room.participants.find(id => id !== userId);
 
     const opponentPlayerState: PlayerState | null = opponentUserId
@@ -163,17 +163,15 @@ export class GameService {
     };
 
     const uuid = randomUUID();
+    const updatedRoom: Room = { ...room, gameId: uuid };
 
-    await this.saveGame(newGame, uuid);
-
-    room.gameId = uuid;
-    await this.roomService.saveRoom(roomId, room);
+    await Promise.all([this.saveGame(newGame, uuid), this.roomService.saveRoom(roomId, updatedRoom)]);
 
     return newGame;
   };
 
-  surrenderGame = async (roomId: string, userId: string): Promise<Game> => {
-    const gameId = await this.getGameId(roomId);
+  surrenderGame = async (roomId: string, userId: string, existingRoom?: Room): Promise<Game> => {
+    const gameId = await this.getGameId(roomId, existingRoom);
     const game = await this.getGame(gameId);
 
     if (game.state !== 'isPlaying') {
@@ -191,12 +189,12 @@ export class GameService {
     }
 
     game.lastPlayedAt = Date.now();
-    await this.saveGame(game, gameId);
+    await this.saveGame(game, gameId, { background: true });
     return game;
   };
 
-  offerDrawGame = async (roomId: string, userId: string): Promise<Game> => {
-    const gameId = await this.getGameId(roomId);
+  offerDrawGame = async (roomId: string, userId: string, existingRoom?: Room): Promise<Game> => {
+    const gameId = await this.getGameId(roomId, existingRoom);
     const game = await this.getGame(gameId);
 
     if (game.state !== 'isPlaying') {
@@ -208,12 +206,12 @@ export class GameService {
     }
 
     game.drawOfferBy = userId;
-    await this.saveGame(game, gameId);
+    await this.saveGame(game, gameId, { background: true });
     return game;
   };
 
-  acceptDrawGame = async (roomId: string, userId: string): Promise<Game> => {
-    const gameId = await this.getGameId(roomId);
+  acceptDrawGame = async (roomId: string, userId: string, existingRoom?: Room): Promise<Game> => {
+    const gameId = await this.getGameId(roomId, existingRoom);
     const game = await this.getGame(gameId);
 
     if (game.state !== 'isPlaying') {
@@ -237,12 +235,12 @@ export class GameService {
     delete game.drawOfferBy;
 
     game.lastPlayedAt = Date.now();
-    await this.saveGame(game, gameId);
+    await this.saveGame(game, gameId, { background: true });
     return game;
   };
 
-  rejectDrawGame = async (roomId: string, userId: string): Promise<Game> => {
-    const gameId = await this.getGameId(roomId);
+  rejectDrawGame = async (roomId: string, userId: string, existingRoom?: Room): Promise<Game> => {
+    const gameId = await this.getGameId(roomId, existingRoom);
     const game = await this.getGame(gameId);
 
     if (game.state !== 'isPlaying') {
@@ -258,7 +256,7 @@ export class GameService {
     }
 
     delete game.drawOfferBy;
-    await this.saveGame(game, gameId);
+    await this.saveGame(game, gameId, { background: true });
     return game;
   };
 }

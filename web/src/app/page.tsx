@@ -1,5 +1,7 @@
 'use client';
 
+import { Suspense } from 'react';
+
 import { Canvas } from '@react-three/fiber';
 
 import ChessModel from '@/components/common/ChessModel';
@@ -16,23 +18,25 @@ export default function Home() {
 
   return (
     <>
-      <Canvas>
-        <ChessModel
-          modelPath="models/king.fbx"
-          color="#121212"
-          position={[0.2, 0.7, 0]}
-          rotation={[0, 0, 0.8]}
-          scale={0.003}
-        />
-        <ChessModel
-          modelPath="models/queen.fbx"
-          color="#e7e2d9"
-          position={[-0.2, 0.7, 0.25]}
-          rotation={[0, 0, -0.8]}
-          scale={0.003}
-        />
-        <Lighting />
-      </Canvas>
+      <Suspense fallback={null}>
+        <Canvas dpr={[1, 1.5]}>
+          <ChessModel
+            modelPath="/models/king.fbx"
+            color="#121212"
+            position={[0.2, 0.7, 0]}
+            rotation={[0, 0, 0.8]}
+            scale={0.003}
+          />
+          <ChessModel
+            modelPath="/models/queen.fbx"
+            color="#e7e2d9"
+            position={[-0.2, 0.7, 0.25]}
+            rotation={[0, 0, -0.8]}
+            scale={0.003}
+          />
+          <Lighting />
+        </Canvas>
+      </Suspense>
       {isLoggedIn && activeModal === 'joinRoom' && <JoinRoom />}
       <Options />
     </>

@@ -1,7 +1,6 @@
 import { IInputValue } from '@/types';
 import { AxiosError, isAxiosError } from 'axios';
 import { FirebaseError } from 'firebase/app';
-import { z } from 'zod';
 
 import { mapAPIStatusCodeToMessage, mapAxiosCodeToMessage, mapFirebaseErrorToMessage } from '@/lib/utils/maps';
 
@@ -9,16 +8,25 @@ import { showErrorToast } from '@/components/common/ErrorToast';
 
 import { strings } from '@/constants/strings';
 
+interface ZodLikeError extends Error {
+  issues: Array<{ path: Array<PropertyKey>; message: string }>;
+}
+
+const isZodError = (err: unknown): err is ZodLikeError => {
+  return err instanceof Error && err.name === 'ZodError' && Array.isArray((err as { issues?: unknown }).issues);
+};
+
 const handleZodErrors = (
-  err: z.ZodError,
+  err: ZodLikeError,
   setFormState: React.Dispatch<React.SetStateAction<{ [key: string]: IInputValue }>>
 ) => {
-  err.errors.forEach(error => {
+  err.issues.forEach(error => {
     const field = error.path[0];
+    if (field === undefined) return;
     const message = error.message;
     setFormState(prev => ({
       ...prev,
-      [field]: { ...prev[field], error: message },
+      [String(field)]: { ...prev[String(field)], error: message },
     }));
   });
 };
@@ -33,7 +41,7 @@ export const handleErrors = (
   title: string,
   setFormState?: React.Dispatch<React.SetStateAction<{ [key: string]: IInputValue }>>
 ) => {
-  if (err instanceof z.ZodError) {
+  if (isZodError(err)) {
     if (!setFormState) return;
     handleZodErrors(err, setFormState);
   } else if (err instanceof FirebaseError) {

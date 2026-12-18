@@ -25,8 +25,8 @@ export default function RoomFallback({ message }: RoomFallbackProps) {
   return (
     <div className="flex h-full w-full items-center justify-center p-6">
       <div className="flex w-[90vw] max-w-[400px] flex-col gap-5 rounded-xl border border-tertiary bg-primary p-10 text-center font-serif text-secondary shadow-2xl">
-        <h2 className="text-3xl font-bold">Unable to join room</h2>
-        <p className="font-sans text-sm opacity-85">{message}</p>
+        <h2 className="text-3xl font-sans">Unable To Join Room</h2>
+        <p className="opacity-85 text-red-400">{message}</p>
         <div className="mt-2 flex flex-col gap-4">
           <Button themeColor="green" onClick={handleRetry} isLoading={isPending || retrying}>
             retry

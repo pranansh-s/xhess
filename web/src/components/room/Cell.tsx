@@ -1,45 +1,47 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useCallback } from 'react';
 import Image from 'next/image';
 
 import SocketService from '@/services/socket.service';
 import tw from 'tailwind-styled-components';
 
-import { Move, Piece, Position } from '@xhess/shared/types';
+import { Move, Piece } from '@xhess/shared/types';
 
 import { handleErrors } from '@/lib/utils/error';
 
 import { deSelectPiece, selectPiece } from '@/redux/features/boardSlice';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
+import { store } from '@/redux/store';
 
 interface ICellProps {
   piece: Piece | null;
-  currentPos: Position;
+  x: number;
+  y: number;
   isPossibleMove: boolean;
 }
 
-const Cell: React.FC<ICellProps> = memo(({ piece, currentPos, isPossibleMove }) => {
-  const { selectedPiece, currentMoveIndex, moves } = useAppSelector(state => state.board);
-  const { isTurn, playerSide } = useAppSelector(state => state.gameState);
+const Cell: React.FC<ICellProps> = memo(({ piece, x, y, isPossibleMove }) => {
+  const isSelected = useAppSelector(state => Boolean(piece && state.board.selectedPiece === piece));
+  const isSelectable = useAppSelector(
+    state =>
+      Boolean(piece) &&
+      state.gameState.isTurn &&
+      state.board.currentMoveIndex === state.board.moves.length &&
+      piece?.color === state.gameState.playerSide
+  );
   const dispatch = useAppDispatch();
 
-  const isSelected = selectedPiece && piece == selectedPiece;
-  const isSelectable = isTurn && currentMoveIndex == moves.length && piece?.color == playerSide;
-
-  const performMove = (move: Move) => {
-    try {
-      SocketService.makeMove(move);
-    } catch (err) {
-      handleErrors(err, 'Failed to move piece');
-    }
-  };
-
-  const handleClick = () => {
+  const handleClick = useCallback(() => {
+    const selectedPiece = store.getState().board.selectedPiece;
     if (selectedPiece) {
       if (isPossibleMove) {
-        const move: Move = { from: selectedPiece.pos, to: currentPos };
-        performMove(move);
+        const move: Move = { from: selectedPiece.pos, to: { x, y } };
+        try {
+          SocketService.makeMove(move);
+        } catch (err) {
+          handleErrors(err, 'Failed to move piece');
+        }
       } else {
         dispatch(deSelectPiece());
       }
@@ -47,29 +49,33 @@ const Cell: React.FC<ICellProps> = memo(({ piece, currentPos, isPossibleMove }) 
     }
 
     if (isSelectable) {
-      dispatch(selectPiece(currentPos));
+      dispatch(selectPiece({ x, y }));
     }
-  };
+  }, [dispatch, isPossibleMove, isSelectable, x, y]);
+
+  const isClickable = isSelectable || isPossibleMove;
+  const isCapturable = piece !== null;
 
   return (
     <CellContainer
       onClick={handleClick}
-      $isClickable={isSelectable || isPossibleMove}
+      $isClickable={isClickable}
       $isSelected={isSelected}
-      $isBlackCell={(currentPos.x + currentPos.y) % 2 !== 0}
-      $isHighlighted={isPossibleMove}
-      $isCapturable={piece !== null}
+      $isBlackCell={(x + y) % 2 !== 0}
+      $isCapturable={isPossibleMove && isCapturable}
     >
       {piece && !isSelected && (
         <Image
-          className="h-full w-full"
+          className="h-full w-full select-none"
           width={80}
           height={80}
           src={piece.src}
           alt={`piece-${piece.type}-${piece.color}`}
+          draggable={false}
           priority
         />
       )}
+      {isPossibleMove && !isCapturable && <MoveDot aria-hidden="true" />}
     </CellContainer>
   );
 });
@@ -81,10 +87,22 @@ const CellContainer = tw.div<{
   $isClickable: boolean;
   $isSelected: boolean;
   $isBlackCell: boolean;
-  $isHighlighted: boolean;
   $isCapturable: boolean;
 }>`
+  relative
+  flex
+  items-center
+  justify-center
   ${p => (p.$isBlackCell ? 'bg-primary' : 'bg-zinc-200')}
-  ${p => p.$isClickable && 'cursor-pointer'}
+  ${p => p.$isClickable && 'cursor-pointer active:scale-[0.97] transition-transform duration-75'}
   ${p => p.$isSelected && 'bg-blue-300'}
-  ${p => p.$isHighlighted && (p.$isCapturable ? 'bg-red-400' : 'invert-[0.8] contrast-125 hue-rotate-90')} `;
+  ${p => p.$isCapturable && 'bg-red-400/90 ring-4 ring-inset ring-red-600/60'}
+`;
+
+const MoveDot = tw.span`
+  pointer-events-none
+  h-[30%]
+  w-[30%]
+  rounded-full
+  bg-black/25
+`;

@@ -12,14 +12,22 @@ import profileRoutes from './routes/profile.router.js';
 import roomRoutes from './routes/room.router.js';
 
 const app = express();
+app.set('trust proxy', 1);
+
 const server = createServer(app);
 const io = configSocket(server);
 
 io.on('connection', SocketController);
 
 app.use(appCors);
-app.use(appRateLimiter);
 app.use(helmet());
+
+// Keep health checks outside rate limiting so uptime monitors never trigger 429s.
+app.get('/health', (_, res) => {
+  res.status(200).send('OK');
+});
+
+app.use(appRateLimiter);
 app.use(express.json());
 
 app.use(roomRoutes);
@@ -28,14 +36,6 @@ app.use(profileRoutes);
 app.use(handleRouteErrors);
 
 const PORT = process.env.PORT ?? 8080;
-
-const router = express.Router();
-
-router.get('/health', (_, res) => {
-  res.status(200).send('OK');
-});
-
-app.use(router);
 
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

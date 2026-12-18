@@ -27,7 +27,12 @@ client.interceptors.request.use(
     if (typeof window === 'undefined') {
       token = await getAccessToken();
     } else {
-      const currentUser = auth.currentUser;
+      let currentUser = auth.currentUser;
+      if (!currentUser) {
+        await auth.authStateReady();
+        currentUser = auth.currentUser;
+      }
+
       if (currentUser) {
         token = await currentUser.getIdToken();
       } else {

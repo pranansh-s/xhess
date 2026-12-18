@@ -2,14 +2,21 @@ import cors from 'cors';
 import { NextFunction, Request, Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import admin from 'firebase-admin';
-import { ZodError } from 'zod';
 
+import { isOriginAllowed } from './config.js';
 import { ForbiddenError, ServiceError, UnauthorizedError } from './utils/error.js';
+
+export const isZodError = (err: unknown): err is Error & { issues: Array<{ path: Array<PropertyKey>; message: string }> } => {
+  return (
+    err instanceof Error &&
+    err.name === 'ZodError' &&
+    Array.isArray((err as { issues?: unknown }).issues)
+  );
+};
 
 export const appCors = cors({
   origin: (origin, callback) => {
-    const allowedOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : ['http://localhost:3000'];
-    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+    if (isOriginAllowed(origin)) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
@@ -25,10 +32,13 @@ export const appRateLimiter = rateLimit({
   message: 'Too many requests. Please try again later',
 });
 
-export const handleRouteErrors = (err: any, req: Request, res: Response, next: NextFunction) => {
-  console.error('[ROUTE_ERROR]', req.url, err.name, err.message);
-  if (err instanceof ZodError) {
-    res.status(400).json({ error: err.issues[0].message });
+export const handleRouteErrors = (err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  const errorName = err instanceof Error ? err.name : 'UnknownError';
+  const errorMessage = err instanceof Error ? err.message : String(err);
+  console.error('[ROUTE_ERROR]', req.url, errorName, errorMessage);
+
+  if (isZodError(err)) {
+    res.status(400).json({ error: err.issues[0]?.message ?? 'Invalid request payload' });
   } else if (err instanceof ServiceError) {
     res.status(400).json({ error: err.message });
   } else if (err instanceof UnauthorizedError) {
@@ -40,7 +50,7 @@ export const handleRouteErrors = (err: any, req: Request, res: Response, next: N
   }
 };
 
-export const handleAuthValidation = async (req: Request, res: Response, next: NextFunction) => {
+export const handleAuthValidation = async (req: Request, _res: Response, next: NextFunction) => {
   const token = req.headers['authorization']?.split(' ')[1];
   if (!token) {
     return next(new ForbiddenError());
@@ -50,7 +60,7 @@ export const handleAuthValidation = async (req: Request, res: Response, next: Ne
     const user = await admin.auth().verifyIdToken(token);
     req.userId = user.uid;
     next();
-  } catch (err) {
+  } catch {
     next(new UnauthorizedError());
   }
 };

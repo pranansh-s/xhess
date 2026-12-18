@@ -21,8 +21,7 @@ const ModalOverlay = tw.div`
   items-center
   justify-center
   text-center
-  bg-black/60
-  backdrop-blur-sm
+  bg-black/70
 `;
 
 const ModalBox = tw.div`

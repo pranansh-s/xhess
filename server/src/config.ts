@@ -2,12 +2,27 @@ import { Server as HttpServer } from 'http';
 
 import { Server } from 'socket.io';
 
+const getAllowedOrigins = (): string[] => {
+  const raw = process.env.CORS_ORIGIN;
+  if (!raw) return ['http://localhost:3000'];
+  return raw
+    .split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean);
+};
+
+const allowedOrigins = getAllowedOrigins();
+
+export const isOriginAllowed = (origin?: string): boolean => {
+  if (!origin) return true;
+  return allowedOrigins.includes('*') || allowedOrigins.includes(origin);
+};
+
 export const configSocket = (server: HttpServer) => {
   return new Server(server, {
     cors: {
       origin: (origin, callback) => {
-        const allowedOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : ['http://localhost:3000'];
-        if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+        if (isOriginAllowed(origin)) {
           callback(null, true);
         } else {
           callback(new Error('Not allowed by CORS'));
@@ -15,6 +30,7 @@ export const configSocket = (server: HttpServer) => {
       },
       methods: ['GET', 'POST'],
     },
+    transports: ['websocket', 'polling'],
   });
 };
 

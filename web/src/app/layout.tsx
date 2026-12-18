@@ -1,16 +1,21 @@
-'use client';
-
-import dynamic from 'next/dynamic';
-
-import { ToastContainer } from 'react-toastify';
+import type { Metadata, Viewport } from 'next';
 
 import { frederickatheGreat, merriweatherSans } from '@/lib/fonts';
-import { Providers } from '@/redux/provider';
+
+import AppShell from '@/components/layout/AppShell';
 
 import './globals.css';
 
-const BackgroundScene = dynamic(() => import('@/components/landing/BackgroundScene'));
-const ProfileBubble = dynamic(() => import('@/components/profile-menu/ProfileBubble'), { ssr: false });
+export const metadata: Metadata = {
+  title: 'Xhess',
+  description: 'Play real-time multiplayer chess with a sleek 3D interface, live clocks, and instant room sharing.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+};
 
 export default function RootLayout({
   children,
@@ -19,16 +24,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="bg-black">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
       <body
         className={`${frederickatheGreat.variable} ${merriweatherSans.variable} relative h-screen w-screen overflow-clip antialiased`}
       >
-        <Providers>
-          <ToastContainer />
-          <ProfileBubble />
-          {children}
-          <BackgroundScene />
-        </Providers>
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

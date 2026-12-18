@@ -1,7 +1,7 @@
 import { MessageSchema } from '@xhess/shared/schemas';
 import { ChatMessage, Room } from '@xhess/shared/types';
 
-import dbControllerInstance from '../controllers/db.controller.js';
+import dbControllerInstance, { SaveOptions } from '../controllers/db.controller.js';
 
 import { ServiceError } from '../utils/error.js';
 import { generateRoomKey } from '../utils/room.js';
@@ -19,8 +19,8 @@ export class RoomService {
     return room;
   };
 
-  saveRoom = (roomId: string, room: Room) => {
-    return this.dbController.saveData<Room>(ROOM_PREFIX, room, roomId);
+  saveRoom = (roomId: string, room: Room, options?: SaveOptions) => {
+    return this.dbController.saveData<Room>(ROOM_PREFIX, room, roomId, options);
   };
 
   destroyRoom = async (roomId: string) => {
@@ -55,30 +55,38 @@ export class RoomService {
     if (room.participants.length >= 2) {
       throw new ServiceError('Room already full');
     }
-    room.participants.push(userId);
+    const updatedRoom: Room = {
+      ...room,
+      participants: [...room.participants, userId],
+    };
 
-    await this.saveRoom(roomId, room);
-    return room;
+    await this.saveRoom(roomId, updatedRoom);
+    return updatedRoom;
   };
 
-  leaveRoom = async (roomId: string, userId: string) => {
+  leaveRoom = async (roomId: string, userId: string): Promise<Room> => {
     const room = await this.getRoom(roomId);
 
     if (!room.participants.includes(userId)) {
       return room;
     }
 
-    room.participants = room.participants.filter(id => id !== userId);
-    if (room.participants.length == 0) {
+    const updatedRoom: Room = {
+      ...room,
+      participants: room.participants.filter(id => id !== userId),
+    };
+
+    if (updatedRoom.participants.length === 0) {
       await this.destroyRoom(roomId);
-      return room;
+      return updatedRoom;
     }
 
-    await this.saveRoom(roomId, room);
+    await this.saveRoom(roomId, updatedRoom, { background: true });
+    return updatedRoom;
   };
 
-  sendMessage = async (roomId: string, userId: string, content: string): Promise<ChatMessage> => {
-    const room = await this.getRoom(roomId);
+  sendMessage = async (roomId: string, userId: string, content: string, existingRoom?: Room): Promise<ChatMessage> => {
+    const room = existingRoom ?? (await this.getRoom(roomId));
 
     MessageSchema.parse(content);
     const createdMessage: ChatMessage = {
@@ -96,7 +104,7 @@ export class RoomService {
       chat: [...(room.chat || []), createdMessage],
     };
 
-    await this.saveRoom(roomId, updatedRoom);
+    await this.saveRoom(roomId, updatedRoom, { background: true });
     return createdMessage;
   };
 }

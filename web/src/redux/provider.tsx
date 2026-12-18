@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import UserService from '@/services/user.service';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -12,19 +12,21 @@ import { auth } from '@/lib/firebase';
 import { store } from '@/redux/store';
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [mounted, setMounted] = useState<boolean>(false);
+  const lastSyncedTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
-    setMounted(true);
-
     const authUnsubscribe = onAuthStateChanged(auth, async user => {
       if (!user || !auth.currentUser) {
+        lastSyncedTokenRef.current = null;
         sessionStorage.removeItem('profile');
         return;
       }
 
       const token = await user.getIdToken();
-      await setAccessToken(token);
+      if (lastSyncedTokenRef.current !== token) {
+        lastSyncedTokenRef.current = token;
+        await setAccessToken(token);
+      }
       UserService.refreshProfile();
     });
 
@@ -33,6 +35,5 @@ export function Providers({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  if (!mounted) return null;
   return <Provider store={store}>{children}</Provider>;
 }

@@ -1,4 +1,5 @@
 import { Profile } from '@xhess/shared/schemas';
+import { Room } from '@xhess/shared/types';
 
 import dbControllerInstance from '../controllers/db.controller.js';
 
@@ -24,9 +25,10 @@ export class ProfileService {
 
   getPlayerProfiles = async (
     roomId: string,
-    userId: string
+    userId: string,
+    existingRoom?: Room
   ): Promise<{ myProfile: Profile; opponentProfile: Profile | null }> => {
-    const participants = (await this.roomService.getRoom(roomId)).participants;
+    const participants = (existingRoom ?? (await this.roomService.getRoom(roomId))).participants;
 
     if (!participants.includes(userId)) {
       throw new ServiceError('User is not a participant in this room');

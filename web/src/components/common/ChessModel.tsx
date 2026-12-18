@@ -19,7 +19,7 @@ const ChessModel = forwardRef<Group, IChessModelProps>(
   ({ modelPath, color, position = [0, 0, 0], rotation = [0, 0, 0], scale = 0.005 }, ref) => {
     const model = useFBX(modelPath);
     const instance = useMemo(() => {
-      return createColoredModel(model.clone(), color);
+      return createColoredModel(model, color);
     }, [model, color]);
 
     useEffect(() => {

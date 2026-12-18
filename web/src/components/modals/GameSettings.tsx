@@ -1,59 +1,24 @@
 'use client';
 
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
+import Image from 'next/image';
 
 import { gameTypeOptions } from '@/constants';
 import SocketService from '@/services/socket.service';
-import { Canvas, useFrame } from '@react-three/fiber';
 import tw from 'tailwind-styled-components';
-import { Group, MathUtils } from 'three';
 
 import { Color, GameConfig, GameType } from '@xhess/shared/types';
 
 import Button from '@/components/common/Button';
-import ChessModel, { IChessModelProps } from '@/components/common/ChessModel';
-import Lighting from '@/components/common/Lighting';
 import ModalContainer from '@/components/modals/Modal';
 
-interface IAnimatedChessModelProps extends Omit<IChessModelProps, 'modelPath'> {
-  animate: boolean;
-  targetRotation: number;
-}
+import kingBlack from '@/../public/pieces/king-black.png';
+import kingWhite from '@/../public/pieces/king-white.png';
 
-const AnimatedChessModel: React.FC<IAnimatedChessModelProps> = ({ animate, targetRotation, ...props }) => {
-  const groupRef = useRef<Group>(null);
-  const initialRotation = useRef(props.rotation?.[2] ?? 0);
-  const progress = useRef(0);
-
-  useFrame(() => {
-    if (!groupRef.current) return;
-
-    if (animate) {
-      progress.current = Math.min(progress.current + 0.05, 1);
-      const easedProgress =
-        progress.current < 0.5
-          ? 2 * progress.current * progress.current
-          : 1 - Math.pow(-2 * progress.current + 2, 2) / 2;
-
-      groupRef.current.rotation.z = MathUtils.lerp(initialRotation.current, targetRotation, easedProgress);
-    } else if (!animate) {
-      progress.current = Math.max(progress.current - 0.1, 0);
-
-      groupRef.current.rotation.z = MathUtils.lerp(
-        initialRotation.current,
-        targetRotation || initialRotation.current,
-        progress.current
-      );
-    }
-  });
-
-  return <ChessModel ref={groupRef} modelPath="/models/king.fbx" {...props} />;
-};
+type SideOption = 'black' | 'white' | 'random';
 
 const GameSettings = memo(() => {
-  const [hoveredSide, setHoveredSide] = useState<string | null>(null);
-
-  const [selectedSide, setSelectedSide] = useState<string | null>(null);
+  const [selectedSide, setSelectedSide] = useState<SideOption | null>(null);
   const [selectedType, setSelectedType] = useState<GameType>(gameTypeOptions[0].type);
   const [loading, setLoading] = useState<boolean>(false);
   const [isSlowRequest, setIsSlowRequest] = useState<boolean>(false);
@@ -83,8 +48,8 @@ const GameSettings = memo(() => {
     if (!selectedSide || loading) return;
     setLoading(true);
 
-    const playerSide =
-      selectedSide !== 'random' ? (selectedSide as Color) : Math.round(Math.random()) === 0 ? 'white' : 'black';
+    const playerSide: Color =
+      selectedSide !== 'random' ? selectedSide : Math.round(Math.random()) === 0 ? 'white' : 'black';
     const config: GameConfig = {
       playerSide,
       gameType: selectedType,
@@ -97,66 +62,85 @@ const GameSettings = memo(() => {
     <ModalContainer className="max-w-[368px]">
       <ChooseSideContainer>
         <ChooseOption
-          $isSelected={selectedSide == 'black'}
+          type="button"
+          aria-label="Play as black"
+          aria-pressed={selectedSide === 'black'}
+          $isSelected={selectedSide === 'black'}
           onClick={() => setSelectedSide('black')}
-          onMouseEnter={() => setHoveredSide('black')}
-          onMouseLeave={() => setHoveredSide(null)}
           className="bg-white"
         >
-          <Canvas>
-            <Lighting />
-            <AnimatedChessModel
-              color="#121212"
-              rotation={[0, 0, 0.8]}
-              targetRotation={-0.8}
-              animate={hoveredSide == 'black' || selectedSide == 'black'}
-            />
-          </Canvas>
+          <Image
+            src={kingBlack}
+            alt="Black king"
+            width={64}
+            height={64}
+            draggable={false}
+            priority
+            className={`h-[68%] w-[68%] select-none object-contain transition-transform duration-150 ease-out group-hover:-rotate-12 group-hover:scale-110 ${
+              selectedSide === 'black' ? '-rotate-12 scale-110' : 'rotate-6'
+            }`}
+          />
         </ChooseOption>
+
         <ChooseOption
-          $isSelected={selectedSide == 'white'}
+          type="button"
+          aria-label="Play as white"
+          aria-pressed={selectedSide === 'white'}
+          $isSelected={selectedSide === 'white'}
           onClick={() => setSelectedSide('white')}
-          onMouseEnter={() => setHoveredSide('white')}
-          onMouseLeave={() => setHoveredSide(null)}
-          className="bg-black"
+          className="bg-zinc-900"
         >
-          <Canvas>
-            <Lighting />
-            <AnimatedChessModel
-              color="#e7e2d9"
-              rotation={[0, 0, -0.8]}
-              targetRotation={0.8}
-              animate={hoveredSide == 'white' || selectedSide == 'white'}
-            />
-          </Canvas>
+          <Image
+            src={kingWhite}
+            alt="White king"
+            width={64}
+            height={64}
+            draggable={false}
+            priority
+            className={`h-[68%] w-[68%] select-none object-contain drop-shadow-[0_0_2px_rgba(255,255,255,0.75)] transition-transform duration-150 ease-out group-hover:rotate-12 group-hover:scale-110 ${
+              selectedSide === 'white' ? 'rotate-12 scale-110' : '-rotate-6'
+            }`}
+          />
         </ChooseOption>
+
         <ChooseOption
-          $isSelected={selectedSide == 'random'}
+          type="button"
+          aria-label="Play as random side"
+          aria-pressed={selectedSide === 'random'}
+          $isSelected={selectedSide === 'random'}
           onClick={() => setSelectedSide('random')}
-          onMouseEnter={() => setHoveredSide('random')}
-          onMouseLeave={() => setHoveredSide(null)}
-          className="bg-[linear-gradient(135deg,_black_0%,_black_50%,_white_50%,_white_100%)]"
+          className="bg-[linear-gradient(135deg,_#18181b_0%,_#18181b_50%,_#ffffff_50%,_#ffffff_100%)]"
         >
-          <Canvas>
-            <Lighting />
-            <AnimatedChessModel
-              color="#e7e2d9"
-              position={[-0.25, -0.25, -0.25]}
-              rotation={[0, 0, -0.8]}
-              targetRotation={0.8}
-              animate={hoveredSide == 'random' || selectedSide == 'random'}
+          <div className="relative h-full w-full">
+            <Image
+              src={kingWhite}
+              alt=""
+              width={48}
+              height={48}
+              draggable={false}
+              priority
+              className={`absolute left-[10%] top-[10%] h-[54%] w-[54%] select-none object-contain drop-shadow-[0_0_2px_rgba(255,255,255,0.75)] transition-transform duration-150 ease-out group-hover:-rotate-12 group-hover:scale-105 ${
+                selectedSide === 'random' ? '-rotate-12 scale-105' : '-rotate-6'
+              }`}
             />
-            <AnimatedChessModel
-              color="#121212"
-              position={[0.25, -0.25, 0]}
-              rotation={[0, 0, 0.8]}
-              targetRotation={-0.8}
-              animate={hoveredSide == 'random' || selectedSide == 'random'}
+            <Image
+              src={kingBlack}
+              alt=""
+              width={48}
+              height={48}
+              draggable={false}
+              priority
+              className={`absolute bottom-[10%] right-[10%] h-[54%] w-[54%] select-none object-contain transition-transform duration-150 ease-out group-hover:rotate-12 group-hover:scale-105 ${
+                selectedSide === 'random' ? 'rotate-12 scale-105' : 'rotate-6'
+              }`}
             />
-          </Canvas>
+          </div>
         </ChooseOption>
       </ChooseSideContainer>
+
       <ChooseGameType
+        aria-label="Game time control"
+        value={selectedType}
         onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedType(e.target.value as GameType)}
       >
         {gameTypeOptions.map(({ name, type }, idx: number) => (
@@ -165,9 +149,11 @@ const GameSettings = memo(() => {
           </option>
         ))}
       </ChooseGameType>
+
       <Button onClick={handleSetConfig} isLoading={loading} disabled={!selectedSide || loading} themeColor="blue">
         start
       </Button>
+
       {isSlowRequest && (
         <p className="text-center font-sans text-xs text-secondary/80">
           Starting game… waiting on server response.
@@ -181,20 +167,33 @@ GameSettings.displayName = 'GameSettings';
 export default GameSettings;
 
 const ChooseSideContainer = tw.div`
-  flex
-  gap-6
+  grid
+  grid-cols-3
+  gap-4
 `;
 
-const ChooseOption = tw.div<{
+const ChooseOption = tw.button<{
   $isSelected: boolean;
 }>`
+  group
+  flex
   aspect-square
-  w-[calc(33%-1rem)]
+  w-full
   cursor-pointer
+  items-center
+  justify-center
+  overflow-hidden
   rounded-lg
-  transition-all
-  duration-100
-  ${p => p.$isSelected && 'outline outline-4 outline-blue-500'}`;
+  transition-[transform,outline-color,box-shadow]
+  duration-75
+  ease-out
+  hover:scale-[1.03]
+  active:scale-95
+  focus-visible:outline
+  focus-visible:outline-4
+  focus-visible:outline-blue-300
+  ${p => (p.$isSelected ? 'outline outline-4 outline-blue-500 shadow-lg' : 'outline outline-1 outline-white/20')}
+`;
 
 const ChooseGameType = tw.select`
   mb-6

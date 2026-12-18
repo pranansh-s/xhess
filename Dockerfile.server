@@ -18,9 +18,8 @@ WORKDIR /app
 
 COPY --from=builder /app/server/dist ./dist
 COPY --from=builder /app/server/package.json ./
+RUN npm install --omit=dev
 COPY --from=builder /app/shared/ ./node_modules/@xhess/shared
-
-RUN npm install
 
 EXPOSE ${PORT:-8000}
 

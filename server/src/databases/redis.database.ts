@@ -10,11 +10,14 @@ class RedisService {
 
   constructor() {
     if (this.isProduction) {
-      this.upstashClient = new UpstashRedis({
-        url: process.env.UPSTASH_REDIS_REST_URL!,
-        token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-      });
-      console.log('Upstash Redis initialized');
+      const url = process.env.UPSTASH_REDIS_REST_URL;
+      const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+      if (url && token && token !== 'PRIVATE_TOKEN') {
+        this.upstashClient = new UpstashRedis({ url, token });
+        console.log('Upstash Redis initialized');
+      } else {
+        console.warn('Upstash Redis credentials missing or placeholder; running without remote Redis cache.');
+      }
     } else {
       this.nativeClient = createNativeClient({ url: process.env.REDIS_URL || 'redis://redis:6379' });
       this.initEventListeners();
@@ -28,7 +31,12 @@ class RedisService {
     this.nativeClient.on('end', () => console.log('Local Redis disconnected'));
   };
 
+  get isEnabled(): boolean {
+    return this.isProduction ? this.upstashClient !== null : this.nativeClient !== null;
+  }
+
   getItem = async <T extends object>(key: string): Promise<T | null> => {
+    if (!this.isEnabled) return null;
     try {
       if (this.isProduction) {
         return await this.upstashClient!.get<T>(key);
@@ -43,6 +51,7 @@ class RedisService {
   };
 
   setItem = async <T extends object>(key: string, value: T) => {
+    if (!this.isEnabled) return null;
     try {
       if (this.isProduction) {
         return this.upstashClient!.set(key, value, { ex: this.TTL_MIN * 60 });
@@ -58,6 +67,7 @@ class RedisService {
   };
 
   removeItem = async (key: string) => {
+    if (!this.isEnabled) return null;
     try {
       if (this.isProduction) {
         return this.upstashClient!.del(key);
@@ -71,14 +81,14 @@ class RedisService {
   };
 
   connect = async () => {
-    if (!this.isProduction) {
-      await this.nativeClient!.connect();
+    if (!this.isProduction && this.nativeClient) {
+      await this.nativeClient.connect();
     }
   };
 
   disconnect = async () => {
-    if (!this.isProduction) {
-      await this.nativeClient!.quit();
+    if (!this.isProduction && this.nativeClient) {
+      await this.nativeClient.quit();
     }
   };
 }

@@ -20,7 +20,12 @@ import {
 import { closeModal, openModal } from '@/redux/features/modalSlice';
 import { AppDispatch, store } from '@/redux/store';
 
-const socket = io(process.env.NEXT_PUBLIC_BACKEND_URL);
+const socket = io(process.env.NEXT_PUBLIC_BACKEND_URL, {
+  autoConnect: false,
+  transports: ['websocket', 'polling'],
+  reconnectionAttempts: 5,
+  reconnectionDelay: 1000,
+});
 
 const SocketService = {
   initSocket: (roomId: string, userId: string, dispatch: AppDispatch) => {
@@ -33,6 +38,11 @@ const SocketService = {
     socket.off(SocketEvent.GAME_JOINED);
     socket.off(SocketEvent.MOVE_UPDATE);
     socket.off(SocketEvent.DRAW_OFFER_REJECTED);
+    socket.off('connect_error');
+
+    socket.on('connect_error', () => {
+      showErrorToast('Connection interrupted', 'Trying to reconnect to the game server…');
+    });
 
     socket.on(SocketEvent.ERROR, (message: string) => {
       showErrorToast('Failed to process task', message);
@@ -160,6 +170,7 @@ const SocketService = {
     socket.off(SocketEvent.GAME_JOINED);
     socket.off(SocketEvent.MOVE_UPDATE);
     socket.off(SocketEvent.DRAW_OFFER_REJECTED);
+    socket.off('connect_error');
     socket.disconnect();
   },
 };

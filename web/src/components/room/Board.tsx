@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import Image from 'next/image';
 
 import tw from 'tailwind-styled-components';
@@ -14,48 +14,72 @@ import useValidMoves from '@/hooks/useValidMoves';
 import { useAppSelector } from '@/redux/hooks';
 
 interface IActivePiece {
-  pos: {
-    x: number;
-    y: number;
-  };
   piece: Piece;
+  initialPosRef: React.RefObject<{ x: number; y: number } | null>;
 }
 
-const ActivePiece: React.FC<IActivePiece> = ({ pos, piece }) => {
+const ActivePiece: React.FC<IActivePiece> = ({ piece, initialPosRef }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const initial = initialPosRef.current;
+    if (initial) {
+      el.style.transform = `translate3d(${initial.x - 50}px, ${initial.y - 50}px, 0)`;
+      el.style.opacity = '1';
+    }
+
+    const handleMouseMove = (e: MouseEvent) => {
+      el.style.transform = `translate3d(${e.clientX - 50}px, ${e.clientY - 50}px, 0)`;
+      if (el.style.opacity !== '1') {
+        el.style.opacity = '1';
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+    };
+  }, [initialPosRef]);
+
   return (
-    <ActivePieceContainer
-      style={{
-        top: pos.y - 50,
-        left: pos.x - 50,
-      }}
-    >
+    <ActivePieceContainer ref={containerRef} style={{ opacity: 0 }}>
       <Image width={100} height={100} src={piece.src} alt={`active-piece-${piece.type}-${piece.color}`} priority />
     </ActivePieceContainer>
   );
 };
 
 const Board = () => {
-  const mousePos = usePlayerInput();
-  const { selectedPiece, boardMap } = useAppSelector(state => state.board);
-  const { playerSide } = useAppSelector(state => state.gameState);
+  usePlayerInput();
+  const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
+  const selectedPiece = useAppSelector(state => state.board.selectedPiece);
+  const boardMap = useAppSelector(state => state.board.boardMap);
+  const playerSide = useAppSelector(state => state.gameState.playerSide);
 
-  const board = useMemo(() => (playerSide == 'black' ? [...boardMap].reverse() : boardMap), [boardMap, playerSide]);
+  const board = useMemo(() => (playerSide === 'black' ? [...boardMap].reverse() : boardMap), [boardMap, playerSide]);
   const isValidMove = useValidMoves(boardMap, selectedPiece, playerSide);
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointerPosRef.current = { x: e.clientX, y: e.clientY };
+  };
+
   return (
-    <BoardContainer>
+    <BoardContainer onPointerDownCapture={handlePointerDown}>
       {board.map((row, rowNumber) => {
         const rowIdx = playerSide === 'black' ? board.length - 1 - rowNumber : rowNumber;
         return row.map((piece, colIdx) => (
           <Cell
-            key={`cell-${rowIdx}+${colIdx}`}
+            key={`cell-${rowIdx}-${colIdx}`}
             piece={piece}
-            currentPos={{ x: colIdx, y: rowIdx }}
+            x={colIdx}
+            y={rowIdx}
             isPossibleMove={isValidMove(colIdx, rowIdx)}
           />
         ));
       })}
-      {selectedPiece && <ActivePiece pos={mousePos} piece={selectedPiece} />}
+      {selectedPiece && <ActivePiece piece={selectedPiece} initialPosRef={pointerPosRef} />}
     </BoardContainer>
   );
 };
@@ -74,5 +98,9 @@ const BoardContainer = tw.div`
 
 const ActivePieceContainer = tw.div`
   pointer-events-none
-  absolute
+  fixed
+  left-0
+  top-0
+  z-50
+  will-change-transform
 `;
