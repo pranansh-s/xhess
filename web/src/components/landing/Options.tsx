@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { useDispatch } from 'react-redux';
@@ -17,10 +17,21 @@ import { useAppSelector } from '@/redux/hooks';
 const Options = () => {
   const router = useRouter();
   const [loading, setLoading] = useState<boolean>(false);
+  const [isSlowRequest, setIsSlowRequest] = useState<boolean>(false);
   const user = useAppSelector(state => state.user);
   const isLoggedIn = user !== null;
 
   const dispatch = useDispatch();
+
+  useEffect(() => {
+    if (!loading) {
+      setIsSlowRequest(false);
+      return;
+    }
+
+    const timer = setTimeout(() => setIsSlowRequest(true), 2000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   const handleCreateRoom = useCallback(async () => {
     setLoading(true);
@@ -29,7 +40,6 @@ const Options = () => {
       router.push(`/room/${key}`);
     } catch (err) {
       console.error('Failed to create room: ', getErrorMessage(err));
-    } finally {
       setLoading(false);
     }
   }, [router]);
@@ -46,7 +56,10 @@ const Options = () => {
           <Button onClick={handleCreateRoom} isLoading={loading} disabled={loading} themeColor="blue">
             create room
           </Button>
-          <Button onClick={handleRoomJoinModal}>join room</Button>
+          <Button onClick={handleRoomJoinModal} disabled={loading}>
+            join room
+          </Button>
+          {isSlowRequest && <StatusHint>Waking up server… this may take a few seconds.</StatusHint>}
         </>
       ) : (
         <>
@@ -75,8 +88,16 @@ const OptionsContainer = tw.div`
   gap-6
 `;
 
+const StatusHint = tw.p`
+  max-w-[240px]
+  text-center
+  font-sans
+  text-xs
+  text-secondary/80
+`;
+
 const Heading = tw.h1`
-  text-shadow:-2px_-2px_1px_#000,2px_-2px_1px_#000,-2px_2px_1px_#000,2px_2px_1px_#000]
+  [text-shadow:-2px_-2px_1px_#000,2px_-2px_1px_#000,-2px_2px_1px_#000,2px_2px_1px_#000]
   select-none
   px-3
   py-2

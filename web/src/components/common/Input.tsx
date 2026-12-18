@@ -1,30 +1,42 @@
 'use client';
 
-import { InputHTMLAttributes } from 'react';
+import { forwardRef, InputHTMLAttributes } from 'react';
 import { StaticImport } from 'next/dist/shared/lib/get-img-props';
 import Image from 'next/image';
 
 import { IInputValue } from '@/types';
 import tw from 'tailwind-styled-components';
 
+import { cn } from '@/lib/cn';
+
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
-  ref?: React.Ref<HTMLButtonElement>;
   iconNode?: StaticImport;
   input?: IInputValue;
 }
 
-const Input: React.FC<InputProps> = ({ iconNode, name, type, placeholder, onChange, input }) => {
-  return (
-    <InputContainer>
-      <InputField $isError={input?.error}>
-        {iconNode && <Image src={iconNode} alt={`input-${name}`} />}
-        <StyledInput name={name} type={type} placeholder={placeholder} value={input?.value ?? ''} onChange={onChange} />
-      </InputField>
-      {input?.error && <ErrorText>*&nbsp;{input.error}</ErrorText>}
-    </InputContainer>
-  );
-};
+const Input = forwardRef<HTMLInputElement, InputProps>(
+  ({ iconNode, name, type, placeholder, onChange, input, className, ...props }, ref) => {
+    return (
+      <InputContainer className={cn(className)}>
+        <InputField $isError={Boolean(input?.error)}>
+          {iconNode && <Image src={iconNode} alt={`input-${name}`} />}
+          <StyledInput
+            ref={ref}
+            name={name}
+            type={type}
+            placeholder={placeholder}
+            value={input?.value ?? ''}
+            onChange={onChange}
+            {...props}
+          />
+        </InputField>
+        {input?.error && <ErrorText>*&nbsp;{input.error}</ErrorText>}
+      </InputContainer>
+    );
+  }
+);
 
+Input.displayName = 'Input';
 export default Input;
 
 const InputContainer = tw.div`

@@ -1,7 +1,9 @@
 'use client';
 
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+
+import tw from 'tailwind-styled-components';
 
 import { RoomKeySchema } from '@xhess/shared/schemas';
 
@@ -19,12 +21,25 @@ import { strings } from '@/constants/strings';
 const JoinRoom = memo(() => {
   const { formState, setFormState, hasErrors } = useForm();
   const [loading, setLoading] = useState<boolean>(false);
+  const [isSlowRequest, setIsSlowRequest] = useState<boolean>(false);
   const router = useRouter();
+
+  useEffect(() => {
+    if (!loading) {
+      setIsSlowRequest(false);
+      return;
+    }
+
+    const timer = setTimeout(() => setIsSlowRequest(true), 2000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   const handleInput = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const formattedValue =
-        e.target.value.length > formState.roomKey?.value?.length ? formatRoomKey(e.target.value) : e.target.value;
+        e.target.value.length > (formState.roomKey?.value?.length ?? 0)
+          ? formatRoomKey(e.target.value)
+          : e.target.value;
       setFormState({
         roomKey: { value: formattedValue, error: undefined },
       });
@@ -32,33 +47,59 @@ const JoinRoom = memo(() => {
     [setFormState, formState.roomKey]
   );
 
-  const handleRoomJoin = useCallback(() => {
-    setLoading(true);
-    try {
-      const id = RoomKeySchema.parse(formState.roomKey?.value);
-      router.push(`/room/${id}`);
-    } catch (err) {
-      handleErrors(err, strings.room.errors.roomJoinFail, setFormState);
-      setLoading(false);
-    }
-  }, [formState.roomKey, setFormState, router]);
+  const handleRoomJoin = useCallback(
+    (e?: React.FormEvent<HTMLFormElement>) => {
+      e?.preventDefault();
+      if (loading) return;
+
+      setLoading(true);
+      try {
+        const id = RoomKeySchema.parse(formState.roomKey?.value);
+        router.push(`/room/${id}`);
+      } catch (err) {
+        handleErrors(err, strings.room.errors.roomJoinFail, setFormState);
+        setLoading(false);
+      }
+    },
+    [formState.roomKey, loading, setFormState, router]
+  );
 
   return (
     <ModalContainer>
-      <Input
-        name="roomKey"
-        type="text"
-        placeholder={strings.room.roomKeyPlaceholder}
-        onChange={handleInput}
-        input={formState.roomKey}
-        className="mb-6"
-      />
-      <Button onClick={handleRoomJoin} disabled={hasErrors || loading} isLoading={loading}>
-        join
-      </Button>
+      <JoinForm onSubmit={handleRoomJoin}>
+        <Input
+          name="roomKey"
+          type="text"
+          autoFocus
+          autoComplete="off"
+          maxLength={9}
+          placeholder={strings.room.roomKeyPlaceholder}
+          onChange={handleInput}
+          input={formState.roomKey}
+          className="mb-4"
+        />
+        <Button type="submit" disabled={hasErrors || loading} isLoading={loading}>
+          join
+        </Button>
+        {isSlowRequest && <StatusHint>Waking up server… this can take a few seconds.</StatusHint>}
+      </JoinForm>
     </ModalContainer>
   );
 });
 
 JoinRoom.displayName = 'JoinRoom';
 export default JoinRoom;
+
+const JoinForm = tw.form`
+  flex
+  flex-col
+  gap-2
+`;
+
+const StatusHint = tw.p`
+  mt-2
+  text-center
+  font-sans
+  text-xs
+  text-secondary/80
+`;

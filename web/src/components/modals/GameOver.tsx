@@ -1,7 +1,6 @@
 'use client';
 
 import { memo } from 'react';
-import { useRouter } from 'next/navigation';
 
 import SocketService from '@/services/socket.service';
 import tw from 'tailwind-styled-components';
@@ -15,7 +14,6 @@ import { closeModal } from '@/redux/features/modalSlice';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 
 const GameOver = memo(() => {
-  const router = useRouter();
   const dispatch = useAppDispatch();
 
   const { state: gameState, endReason, playerSide, gameType } = useAppSelector(state => state.gameState);
@@ -52,7 +50,6 @@ const GameOver = memo(() => {
 
   const handleGoHome = () => {
     dispatch(closeModal());
-    router.push('/');
   };
 
   return (
@@ -67,7 +64,7 @@ const GameOver = memo(() => {
         <Button themeColor="green" onClick={handleRematch}>
           Play Again (Switch Sides)
         </Button>
-        <Button themeColor="blue" onClick={handleGoHome}>
+        <Button themeColor="blue" link="/" onClick={handleGoHome}>
           Go to Lobby
         </Button>
       </ButtonWrapper>

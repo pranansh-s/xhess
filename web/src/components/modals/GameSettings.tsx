@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 
 import { gameTypeOptions } from '@/constants';
 import SocketService from '@/services/socket.service';
@@ -56,8 +56,31 @@ const GameSettings = memo(() => {
   const [selectedSide, setSelectedSide] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<GameType>(gameTypeOptions[0].type);
   const [loading, setLoading] = useState<boolean>(false);
+  const [isSlowRequest, setIsSlowRequest] = useState<boolean>(false);
+
+  useEffect(() => {
+    const unsubscribe = SocketService.subscribeError(() => {
+      setLoading(false);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      setIsSlowRequest(false);
+      return;
+    }
+
+    const slowTimer = setTimeout(() => setIsSlowRequest(true), 2000);
+    const resetTimer = setTimeout(() => setLoading(false), 15000);
+    return () => {
+      clearTimeout(slowTimer);
+      clearTimeout(resetTimer);
+    };
+  }, [loading]);
 
   const handleSetConfig = useCallback(() => {
+    if (!selectedSide || loading) return;
     setLoading(true);
 
     const playerSide =
@@ -68,8 +91,7 @@ const GameSettings = memo(() => {
     };
 
     SocketService.newGame(config);
-    setLoading(false);
-  }, [selectedSide, selectedType]);
+  }, [selectedSide, selectedType, loading]);
 
   return (
     <ModalContainer className="max-w-[368px]">
@@ -143,9 +165,14 @@ const GameSettings = memo(() => {
           </option>
         ))}
       </ChooseGameType>
-      <Button onClick={handleSetConfig} isLoading={loading} disabled={selectedSide == undefined} themeColor="blue">
+      <Button onClick={handleSetConfig} isLoading={loading} disabled={!selectedSide || loading} themeColor="blue">
         start
       </Button>
+      {isSlowRequest && (
+        <p className="text-center font-sans text-xs text-secondary/80">
+          Starting game… waiting on server response.
+        </p>
+      )}
     </ModalContainer>
   );
 });

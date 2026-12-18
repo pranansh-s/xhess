@@ -147,6 +147,13 @@ const SocketService = {
     socket.emit(SocketEvent.NEW_MOVE, move);
   },
 
+  subscribeError: (listener: (message: string) => void) => {
+    socket.on(SocketEvent.ERROR, listener);
+    return () => {
+      socket.off(SocketEvent.ERROR, listener);
+    };
+  },
+
   leaveRoom: () => {
     socket.off(SocketEvent.ERROR);
     socket.off(SocketEvent.RECEIVE_CHAT_MESSAGE);

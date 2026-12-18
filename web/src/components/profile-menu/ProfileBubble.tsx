@@ -1,23 +1,26 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 
 import tw from 'tailwind-styled-components';
 
 import { useAppSelector } from '@/redux/hooks';
 
 const ProfileBubble = () => {
-  const router = useRouter();
   const user = useAppSelector(state => state.user);
-  if (!user) return;
+  if (!user) return null;
 
   const initial = user.displayName.charAt(0);
-  return <BubbleIcon onClick={() => router.push('/profile')}>{initial}</BubbleIcon>;
+  return (
+    <BubbleIcon href="/profile" aria-label={`Open profile for ${user.displayName}`}>
+      {initial}
+    </BubbleIcon>
+  );
 };
 
 export default ProfileBubble;
 
-const BubbleIcon = tw.div`
+const BubbleIcon = tw(Link)`
   group
   absolute
   right-5
@@ -35,4 +38,12 @@ const BubbleIcon = tw.div`
   text-xl
   font-extrabold
   uppercase
+  transition-transform
+  duration-75
+  ease-out
+  hover:scale-105
+  active:scale-95
+  focus-visible:outline-none
+  focus-visible:ring-2
+  focus-visible:ring-white/80
 `;

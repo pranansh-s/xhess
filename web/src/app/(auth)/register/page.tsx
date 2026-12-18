@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import UserService from '@/services/user.service';
@@ -97,6 +98,12 @@ export default function RegisterPage() {
       >
         register
       </Button>
+      <p className="text-center font-serif text-secondary">
+        already have an account?{' '}
+        <Link href="/login" className="font-bold text-blue-300 underline transition-colors hover:text-blue-200">
+          login
+        </Link>
+      </p>
     </>
   );
 }

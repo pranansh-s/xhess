@@ -54,13 +54,13 @@ export const handleAPIErrors = (error: unknown) => {
   if (!response) {
     showErrorToast(strings.apiError.requestError, mapAxiosCodeToMessage(error.code));
   } else {
-    showErrorToast(strings.apiError.requestFailError, mapAPIStatusCodeToMessage(response.status, response.data.error));
+    showErrorToast(strings.apiError.requestFailError, mapAPIStatusCodeToMessage(response.status, response.data?.error));
   }
 };
 
 export const getErrorMessage = (error: unknown) => {
   if (error instanceof AxiosError) {
-    return `[API_ERROR] ${error.code} status: ${error.response?.status} message: ${error.response?.data.error}`;
+    return `[API_ERROR] ${error.code} status: ${error.response?.status} message: ${error.response?.data?.error}`;
   } else if (error instanceof Error) {
     return `[ERROR] ${error.name} message: ${error.message}`;
   } else {

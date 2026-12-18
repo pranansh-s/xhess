@@ -3,7 +3,7 @@
 import React, { ButtonHTMLAttributes, forwardRef, useCallback } from 'react';
 import { StaticImport } from 'next/dist/shared/lib/get-img-props';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 
 import { cva, VariantProps } from 'class-variance-authority';
 import tw from 'tailwind-styled-components';
@@ -11,7 +11,7 @@ import tw from 'tailwind-styled-components';
 import { cn } from '@/lib/cn';
 
 const buttonVariants = cva(
-  `flex flex-1 justify-center font-sans items-center cursor-pointer text-black outline transition-all duration-200 ease-in-out active:translate-y-1 active:shadow-none hover:translate-y-[2px]`,
+  `relative flex flex-1 justify-center font-sans items-center cursor-pointer select-none text-black outline transition-[transform,box-shadow,background-color,opacity] duration-75 ease-out active:duration-0 active:translate-y-1 active:shadow-none hover:translate-y-[2px] focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent`,
   {
     variants: {
       themeColor: {
@@ -49,6 +49,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, Va
   link?: string;
   iconSize?: number;
   disabled?: boolean;
+  prefetch?: boolean;
 }
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -66,51 +67,84 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       className,
       children,
       onClick,
+      prefetch,
       ...props
     },
     ref
   ) => {
-    const router = useRouter();
+    const isDisabled = Boolean(disabled || isLoading);
+
     const getIconNode = (iconNode?: StaticImport) => {
       return iconNode && <Image width={iconSize ?? 24} height={iconSize ?? 24} src={iconNode} alt="" />;
     };
 
-    const handleClick = useCallback(
-      (e: React.MouseEvent<HTMLButtonElement>) => {
-        if (link) {
-          router.push(link);
-        } else if (onClick) {
-          onClick(e);
+    const handleLinkClick = useCallback(
+      (e: React.MouseEvent<HTMLAnchorElement>) => {
+        if (isDisabled) {
+          e.preventDefault();
+          return;
+        }
+        if (onClick) {
+          (onClick as unknown as React.MouseEventHandler<HTMLAnchorElement>)(e);
         }
       },
-      [link, onClick, router]
+      [isDisabled, onClick]
     );
+
+    const classes = cn(
+      buttonVariants({
+        themeColor,
+        size,
+        disabled: isDisabled,
+      }),
+      className
+    );
+
+    const loaderSizeClass = size === 'lg' ? 'h-6 w-6' : 'h-5 w-5';
+    const loaderBorderClass = themeColor === 'google' ? 'border-white' : 'border-black';
+
+    const content = (
+      <>
+        <span className={cn('inline-flex items-center justify-center', isLoading && 'invisible')}>
+          {getIconNode(preIconNode)}
+          {children && <>&nbsp;{children}&nbsp;</>}
+          {getIconNode(postIconNode)}
+        </span>
+        {isLoading && (
+          <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+            <Loader className={cn(loaderSizeClass, loaderBorderClass)} />
+          </span>
+        )}
+      </>
+    );
+
+    if (link) {
+      return (
+        <Link
+          href={link}
+          prefetch={prefetch}
+          onClick={handleLinkClick}
+          aria-disabled={isDisabled}
+          aria-busy={Boolean(isLoading)}
+          tabIndex={isDisabled ? -1 : undefined}
+          className={classes}
+        >
+          {content}
+        </Link>
+      );
+    }
 
     return (
       <button
         type={type}
-        disabled={disabled}
-        onClick={handleClick}
+        disabled={isDisabled}
+        aria-busy={Boolean(isLoading)}
+        onClick={onClick}
         ref={ref}
-        className={cn(
-          buttonVariants({
-            themeColor,
-            size,
-            disabled,
-          }),
-          className
-        )}
+        className={classes}
         {...props}
       >
-        {isLoading ? (
-          <Loader />
-        ) : (
-          <>
-            {getIconNode(preIconNode)}
-            {children && <>&nbsp;{children}&nbsp;</>}
-            {getIconNode(postIconNode)}
-          </>
-        )}
+        {content}
       </button>
     );
   }
@@ -119,12 +153,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 Button.displayName = 'Button';
 export default Button;
 
-const Loader = tw.div`
-  h-8
-  w-8
+const Loader = tw.span`
   animate-spin
   rounded-full
   border-2
   border-dashed
-  border-black
 `;
